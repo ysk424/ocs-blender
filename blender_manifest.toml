@@ -1,0 +1,28 @@
+schema_version = "1.0.0"
+
+id = "ocs"
+version = "0.1.0"
+name = "OCS"
+tagline = "OGC cloth contact client for ogc-server (body + clothes)"
+maintainer = "Yoshihiko Tsukamoto <ysk424@hotmail.com>"
+type = "add-on"
+
+blender_version_min = "5.2.0"
+platforms = ["windows-x64"]
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+tags = ["Physics"]
+
+[permissions]
+network = "Connect to a local or remote ogc-server TCP contact solver"
+
+[build]
+paths = [
+    "__init__.py",
+    "client.py",
+    "mesh_io.py",
+    "ui.py",
+    "README.md",
+    "LICENSE",
+]
