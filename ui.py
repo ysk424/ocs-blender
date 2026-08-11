@@ -5,7 +5,15 @@ from __future__ import annotations
 import bpy
 from bpy.types import Panel
 
-from . import __version__
+
+def _package_version() -> str:
+    # Avoid circular import at package load time; fall back if needed.
+    try:
+        from . import __version__ as ver
+
+        return ver
+    except Exception:  # noqa: BLE001
+        return "?"
 
 
 def _label(layout, text: str, *, icon: str = "NONE") -> None:
@@ -29,7 +37,7 @@ class OCS_PT_main(Panel):
     def draw(self, context):
         layout = self.layout
         s = context.scene.ocs_settings
-        _label(layout, f"OCS  v{__version__}")
+        _label(layout, f"OCS  v{_package_version()}")
 
         box = layout.box()
         _label(box, "Server")

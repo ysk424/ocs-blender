@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+# Must be set before importing submodules that read package attributes
+# (e.g. ui imports __version__). Otherwise Blender reports:
+#   cannot import name '__version__' from partially initialized module
+__version__ = "0.1.1"
+
 import traceback
 
 import bpy
@@ -16,8 +21,6 @@ from bpy.types import Operator, PropertyGroup, Scene
 
 from . import client as ocs_client
 from . import mesh_io, ui
-
-__version__ = "0.1.0"
 
 
 def _poll_mesh(_self, obj) -> bool:

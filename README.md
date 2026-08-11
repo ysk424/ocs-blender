@@ -6,7 +6,7 @@ Blender **extension** client for [ogc-server](../ogc-server): send **Body** + **
 |------|--------|
 | Extension id | `ocs` |
 | Name | **OCS** |
-| Version | 0.1.0 |
+| Version | 0.1.1 |
 | Blender | 5.2+ |
 | License | GPL-3.0-or-later |
 | Server | `ogc-server` TCP (default `127.0.0.1:9090`) |
@@ -27,7 +27,7 @@ Blender **extension** client for [ogc-server](../ogc-server): send **Body** + **
 
 ```text
 Edit → Preferences → Extensions → Install from Disk…
-→ DIST/ocs-0.1.0-windows_x64.zip  (or ocs-0.1.0.zip)
+→ DIST/ocs-0.1.1-windows_x64.zip  (or latest ocs-*.zip)
 ```
 
 Enable **OCS**. Open the 3D View **N** sidebar → tab **OCS**.
