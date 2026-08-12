@@ -71,7 +71,43 @@ def extract_body_animation(
 
     Topology (faces + vertex count) is taken from *frame_start* and must stay
     constant. Returns (rest_vertices, faces, animation[F][V][3]).
+
+    Warning: full nested lists are memory-heavy for large meshes; prefer
+    :func:`extract_body_animation_packed` for production sizes.
     """
+    rest, faces, packed, shape = extract_body_animation_packed(
+        body, frame_start, frame_end, scene=scene
+    )
+    # Unpack only when caller needs lists (tests / small demos).
+    f_count, v_count, _ = shape
+    anim: list[list[list[float]]] = []
+    import struct as _struct
+
+    v3 = _struct.Struct("<3f")
+    off = 0
+    for _ in range(f_count):
+        frame = []
+        for _ in range(v_count):
+            frame.append(list(v3.unpack_from(packed, off)))
+            off += 12
+        anim.append(frame)
+    return rest, faces, anim
+
+
+def extract_body_animation_packed(
+    body: bpy.types.Object,
+    frame_start: int,
+    frame_end: int,
+    *,
+    scene: bpy.types.Scene | None = None,
+) -> tuple[list[list[float]], list[int], bytes, tuple[int, int, int]]:
+    """Sample body animation into a contiguous float32 LE buffer.
+
+    Returns ``(rest_vertices, faces, packed_bytes, (F, V, 3))``.
+    Peak memory stays near one evaluated mesh + the packed buffer.
+    """
+    import struct as _struct
+
     if body is None or body.type != "MESH":
         raise MeshIOError("body must be a mesh object")
     if frame_end < frame_start:
@@ -79,32 +115,39 @@ def extract_body_animation(
 
     scn = scene or bpy.context.scene
     current = scn.frame_current
-    animation: list[list[list[float]]] = []
     faces: list[int] | None = None
     rest: list[list[float]] | None = None
     vcount: int | None = None
+    chunks: list[bytes] = []
+    v3 = _struct.Struct("<3f")
+    f_count = 0
 
     try:
         for frame in range(int(frame_start), int(frame_end) + 1):
             scn.frame_set(frame)
             deps = bpy.context.evaluated_depsgraph_get()
-            verts, f = extract_mesh_world(body, depsgraph=deps)
+            verts, f = extract_mesh_world(body, depsgraph=deps, evaluated=True)
             if faces is None:
                 faces = f
                 rest = verts
                 vcount = len(verts)
-            else:
-                if len(verts) != vcount:
-                    raise MeshIOError(
-                        f"body vertex count changed at frame {frame}: "
-                        f"{len(verts)} != {vcount} (modifiers / topology must be stable)"
-                    )
-            animation.append(verts)
+            elif len(verts) != vcount:
+                raise MeshIOError(
+                    f"body vertex count changed at frame {frame}: "
+                    f"{len(verts)} != {vcount} (modifiers / topology must be stable)"
+                )
+            buf = bytearray(len(verts) * 12)
+            off = 0
+            for vert in verts:
+                v3.pack_into(buf, off, float(vert[0]), float(vert[1]), float(vert[2]))
+                off += 12
+            chunks.append(bytes(buf))
+            f_count += 1
     finally:
         scn.frame_set(current)
 
-    assert rest is not None and faces is not None
-    return rest, faces, animation
+    assert rest is not None and faces is not None and vcount is not None
+    return rest, faces, b"".join(chunks), (f_count, vcount, 3)
 
 
 def extract_cloth_rest(

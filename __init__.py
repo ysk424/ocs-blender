@@ -5,7 +5,7 @@ from __future__ import annotations
 # Must be set before importing submodules that read package attributes
 # (e.g. ui imports __version__). Otherwise Blender reports:
 #   cannot import name '__version__' from partially initialized module
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 import traceback
 
@@ -226,14 +226,20 @@ class OCS_OT_run_simulation(Operator):
 
         try:
             # --- export ---
+            body_anim_packed = None
+            body_anim_shape = None
             if s.export_body_animation:
-                s.runtime_status = f"sampling body frames {s.frame_start}..{s.frame_end}..."
-                body_rest, body_faces, body_anim = mesh_io.extract_body_animation(
-                    s.body, s.frame_start, s.frame_end, scene=scene
+                s.runtime_status = (
+                    f"sampling body frames {s.frame_start}..{s.frame_end} "
+                    f"(binary pack; large meshes take time)..."
+                )
+                body_rest, body_faces, body_anim_packed, body_anim_shape = (
+                    mesh_io.extract_body_animation_packed(
+                        s.body, s.frame_start, s.frame_end, scene=scene
+                    )
                 )
             else:
                 body_rest, body_faces = mesh_io.extract_mesh_world(s.body)
-                body_anim = None
 
             s.runtime_status = "exporting clothes rest pose..."
             cloth_verts, cloth_faces = mesh_io.extract_cloth_rest(
@@ -259,16 +265,24 @@ class OCS_OT_run_simulation(Operator):
             with ocs_client.OCSClient(s.host, s.port, timeout=3600.0) as cli:
                 cli.ping()
                 cli.reset()
-                s.runtime_status = "load_body..."
-                cli.load_body(body_rest, body_faces, animation=body_anim)
-                s.runtime_status = "load_cloth..."
+                s.runtime_status = (
+                    f"load_body (V={len(body_rest)}, "
+                    f"anim_bytes={0 if body_anim_packed is None else len(body_anim_packed)})..."
+                )
+                cli.load_body(
+                    body_rest,
+                    body_faces,
+                    animation_packed=body_anim_packed,
+                    animation_shape=body_anim_shape,
+                )
+                s.runtime_status = f"load_cloth (V={len(cloth_verts)})..."
                 cli.load_cloth(cloth_verts, cloth_faces)
                 s.runtime_status = "set_params..."
                 cli.set_params(params)
                 s.runtime_status = f"run ({num_frames} frames)..."
                 run_info = cli.run(num_frames=num_frames)
                 s.runtime_status = "get_result..."
-                result = cli.get_result(include_faces=False)
+                result = cli.get_result(include_faces=False, binary=True)
 
             frames = result.get("frames") or []
             if not frames:
