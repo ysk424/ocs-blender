@@ -27,6 +27,25 @@ def _poll_mesh(_self, obj) -> bool:
     return obj is not None and obj.type == "MESH"
 
 
+def _format_connect_error(host: str, port: int, exc: BaseException, *, action: str) -> str:
+    """Human-readable message when ogc-server is unreachable."""
+    text = str(exc)
+    refused = (
+        "10061" in text
+        or "Connection refused" in text
+        or "接続を拒否" in text
+        or "拒否された" in text
+    )
+    if refused:
+        return (
+            f"{action} failed: nothing is listening on {host}:{port}. "
+            "Start ogc-server first, e.g. "
+            f'`py -3.13 -m server.main -v --host {host} --port {port}` '
+            f"in the ogc-server repo. ({exc})"
+        )
+    return f"{action} failed: {exc}"
+
+
 class OCSSettings(PropertyGroup):
     host: StringProperty(
         name="Host",
@@ -138,7 +157,7 @@ class OCS_OT_ping(Operator):
             self.report({"INFO"}, msg)
             return {"FINISHED"}
         except Exception as exc:  # noqa: BLE001
-            s.last_status = f"ping failed: {exc}"
+            s.last_status = _format_connect_error(s.host, s.port, exc, action="ping")
             self.report({"ERROR"}, s.last_status)
             return {"CANCELLED"}
 
@@ -273,8 +292,12 @@ class OCS_OT_run_simulation(Operator):
             return {"FINISHED"}
 
         except Exception as exc:  # noqa: BLE001
-            detail = f"{exc}"
-            s.runtime_status = f"error: {detail}"
+            text = str(exc)
+            refused = "10061" in text or "Connection refused" in text or "拒否" in text
+            if refused:
+                s.runtime_status = _format_connect_error(s.host, s.port, exc, action="run")
+            else:
+                s.runtime_status = f"error: {exc}"
             s.last_status = s.runtime_status
             print(f"[OCS] run failed:\n{traceback.format_exc()}")
             self.report({"ERROR"}, s.runtime_status)
